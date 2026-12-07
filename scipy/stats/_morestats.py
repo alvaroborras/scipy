@@ -327,11 +327,8 @@ def kstat(data, n=2, *, axis=None):
     if n == 1:
         return xp.sum(data, axis=axis) * 1.0/N
 
-    # The k-statistics of order two and above do not depend on the location
-    # of the data, but the power sums do: when the mean is large compared to
-    # the spread, they nearly cancel in the expressions below (gh-27022).
-    # Subtracting the mean first avoids that. The mean is itself rounded, so
-    # `S[1]` is small rather than zero; keeping its terms corrects for that.
+    # Center the data to avoid catastrophic cancellation; see gh-27022.
+    # The terms with `S[1]` correct for the rounding error of the mean.
     data = data - xp.mean(data, axis=axis, keepdims=True)
     S = [None] + [xp.sum(data**k, axis=axis) for k in range(1, n + 1)]
     if n == 2:
