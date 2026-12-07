@@ -2380,6 +2380,19 @@ class TestKstat:
         res = stats.kstat(xp.asarray(x_kstat), n)
         xp_assert_close(res, xp.asarray(ref))
 
+    @pytest.mark.parametrize('n, ref', [(2, 12.7), (3, 62.7), (4, 287.7)])
+    def test_translation_invariance(self, n, ref, xp):
+        # gh-27022: k-statistics of order two and above do not depend on the
+        # location of the data, but a large offset used to cause catastrophic
+        # cancellation. `ref` is exact for [0, 1, 2, 4, 9], and the shifted
+        # data are exactly representable. Their mean is not, which also
+        # checks that rounding of the mean is accounted for.
+        x = xp.asarray([0., 1., 2., 4., 9.], dtype=xp.float64)
+        shift = xp.asarray([0., 1e6, 1e12, 1e15], dtype=xp.float64)
+        x = x + shift[:, xp.newaxis]
+        res = stats.kstat(x, n, axis=-1)
+        xp_assert_close(res, xp.full(4, ref, dtype=xp.float64), rtol=1e-12)
+
 
 @make_xp_test_case(stats.kstatvar)
 class TestKstatVar:
@@ -2421,6 +2434,14 @@ class TestKstatVar:
         # *unbiased estimator* for var(k2)
         ref = (2*k2**2*n + (n-1)*k4) / (n * (n+1))
         xp_assert_close(res, xp.asarray(ref))
+
+    @pytest.mark.parametrize('n, ref', [(1, 2.54), (2, 27637/300)])
+    def test_translation_invariance(self, n, ref, xp):
+        # gh-27022: `kstatvar` inherited the loss of precision of `kstat`
+        # for data with a large offset. `ref` is exact for [0, 1, 2, 4, 9].
+        x = xp.asarray([0., 1., 2., 4., 9.], dtype=xp.float64) + 1e12
+        res = stats.kstatvar(x, n)
+        xp_assert_close(res, xp.asarray(ref, dtype=xp.float64), rtol=1e-12)
 
 
 class TestPpccPlot:
